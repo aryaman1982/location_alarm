@@ -40,6 +40,9 @@ struct AddAlarmView: View {
                         }
                     }
                     .listRowInsets(EdgeInsets())
+                    Button {
+                        openGoogleMaps()
+                    } label: { Label("Open in Google Maps", systemImage: "map") }
                     Text(coordinate == nil ? "Tap the map to drop a pin." : "Pin set. Tap again to move it.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -72,6 +75,16 @@ struct AddAlarmView: View {
                     }.disabled(coordinate == nil)
                 }
             }
+        }
+    }
+
+    // Opens the pin (or the search text if no pin yet) in the Google Maps app, else google.com/maps.
+    private func openGoogleMaps() {
+        let q = coordinate.map { "\($0.latitude),\($0.longitude)" }
+            ?? query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let web = URL(string: "https://www.google.com/maps/search/?api=1&query=\(q)")!
+        UIApplication.shared.open(URL(string: "comgooglemaps://?q=\(q)")!) { ok in
+            if !ok { UIApplication.shared.open(web) }
         }
     }
 

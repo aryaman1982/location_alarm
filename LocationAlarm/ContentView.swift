@@ -31,6 +31,16 @@ struct ContentView: View {
                             Spacer()
                             Toggle("", isOn: $alarm.isEnabled).labelsHidden()
                         }
+                        .swipeActions {
+                            Button(role: .destructive) { store.alarms.removeAll { $0.id == alarm.id } } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                        }
+                        .contextMenu {
+                            Button(role: .destructive) { store.alarms.removeAll { $0.id == alarm.id } } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                        }
                     }
                     .onDelete { store.alarms.remove(atOffsets: $0) }
                 } footer: {
@@ -44,7 +54,12 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("Location Alarms")
-            .toolbar { Button { showAdd = true } label: { Image(systemName: "plus") } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { EditButton() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showAdd = true } label: { Image(systemName: "plus") }
+                }
+            }
             .sheet(isPresented: $showAdd) { AddAlarmView() }
             .onAppear { location.requestPermissions() }
         }
