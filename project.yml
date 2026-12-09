@@ -13,6 +13,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.LocationAlarm
         SWIFT_VERSION: "5.9"
         GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Used to pick the place where your alarm should ring."
         INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: "Needed so your alarm can ring when you arrive at a place, even when the app is closed."
