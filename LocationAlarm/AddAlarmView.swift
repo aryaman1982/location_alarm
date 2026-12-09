@@ -99,7 +99,7 @@ struct AddAlarmView: View {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if let c = Self.coordinate(in: text) { apply(c, from: text); return }
         guard let url = URL(string: text), url.host?.contains("google") == true || url.host?.contains("goo.gl") == true else {
-            pasteMessage = "That doesn't look like a Google Maps link."; return
+            pasteMessage = "Paste a Google Maps link or coordinates like 28.5787, 77.3271."; return
         }
         pasteMessage = "Reading link..."
         Task { @MainActor in
@@ -144,7 +144,7 @@ struct AddAlarmView: View {
     // Tries the place pin (!3d!4d) first, then viewport (@), then q/ll/query params, then bare "lat,lng".
     private static func coordinate(in text: String) -> CLLocationCoordinate2D? {
         let n = #"(-?\d+\.\d+)"#
-        for p in [#"!3d\#(n)!4d\#(n)"#, #"@\#(n),\#(n)"#, #"[?&](?:q|ll|query|destination)=\#(n)(?:,|%2C)\#(n)"#, #"^\s*\#(n)\s*,\s*\#(n)\s*$"#] {
+        for p in [#"!3d\#(n)!4d\#(n)"#, #"@\#(n),\#(n)"#, #"[?&](?:q|ll|query|destination)=\#(n)(?:,|%2C)\#(n)"#, #"^[\s(\[]*\#(n)\s*[,;\s]\s*\#(n)[\s)\]]*$"#] {
             let g = match(p, in: text)
             if g.count == 2, let la = Double(g[0]), let lo = Double(g[1]), abs(la) <= 90, abs(lo) <= 180 {
                 return CLLocationCoordinate2D(latitude: la, longitude: lo)
