@@ -106,8 +106,24 @@ struct AddAlarmView: View {
             // short links redirect to the long URL, which holds the coordinates
             let final = (try? await URLSession.shared.data(from: url))?.1.url?.absoluteString ?? ""
             if let c = Self.coordinate(in: final) { apply(c, from: final) }
-            else { pasteMessage = "Couldn't find a location in that link." }
+            else { await geocode(link: final) }
         }
+    }
+
+    // Short links often carry only an address (?q=...), so look that up instead.
+    private func geocode(link: String) async {
+        let q = (URLComponents(string: link)?.queryItems?.first { $0.name == "q" }?.value ?? "")
+            .replacingOccurrences(of: "+", with: " ")
+        // drop a leading Plus Code like "H8HG CV3 " which the geocoder can't read
+        let noPlus = q.replacingOccurrences(of: #"^[A-Z0-9]{4,8} [A-Z0-9]{2,3} "#, with: "", options: .regularExpression)
+        for t in [q, noPlus] where !t.isEmpty {
+            if let c = try? await CLGeocoder().geocodeAddressString(t).first?.location?.coordinate {
+                if name.isEmpty { name = noPlus.components(separatedBy: ",").first ?? "" }
+                apply(c, from: link)
+                return
+            }
+        }
+        pasteMessage = "Couldn't find a location in that link."
     }
 
     private func apply(_ c: CLLocationCoordinate2D, from text: String) {
