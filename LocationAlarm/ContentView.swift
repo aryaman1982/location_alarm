@@ -1,36 +1,37 @@
 import SwiftUI
 import CoreLocation
+import UserNotifications
 
 struct ContentView: View {
     @EnvironmentObject var store: AlarmStore
     @EnvironmentObject var location: LocationService
     @State private var showAdd = false
     @State private var editing: LocationAlarm?
-    @State private var pendingDelete: LocationAlarm?
+    @State private var notificationsOff = false
 
     private var activeCount: Int { store.alarms.filter(\.isEnabled).count }
 
     var body: some View {
         NavigationStack {
             List {
-                if location.authStatus != .authorizedAlways { permissionSection }
+                if location.authStatus != .authorizedAlways || notificationsOff { permissionSection }
 
                 Section {
                     ForEach($store.alarms) { $alarm in
                         row($alarm)
                             .swipeActions {
-                                Button(role: .destructive) { pendingDelete = alarm } label: {
+                                Button(role: .destructive) { store.alarms.removeAll { $0.id == alarm.id } } label: {
                                     Label("Delete", systemImage: "trash")
                                 }
                             }
                             .contextMenu {
                                 Button { editing = alarm } label: { Label("Edit", systemImage: "pencil") }
-                                Button(role: .destructive) { pendingDelete = alarm } label: {
+                                Button(role: .destructive) { store.alarms.removeAll { $0.id == alarm.id } } label: {
                                     Label("Delete", systemImage: "trash")
                                 }
                             }
                     }
-                    .onDelete { if let i = $0.first { pendingDelete = store.alarms[i] } }
+                    .onDelete { store.alarms.remove(atOffsets: $0) }
                 } footer: {
                     if !store.alarms.isEmpty {
                         Text(activeCount > 20
@@ -74,18 +75,10 @@ struct ContentView: View {
             }
             .sheet(isPresented: $showAdd) { AlarmFormView() }
             .sheet(item: $editing) { AlarmFormView(editing: $0) }
-            .confirmationDialog(
-                pendingDelete.map { "Delete “\($0.name)”?" } ?? "Delete alarm?",
-                isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-                titleVisibility: .visible
-            ) {
-                Button("Delete alarm", role: .destructive) {
-                    if let a = pendingDelete { store.alarms.removeAll { $0.id == a.id } }
-                    pendingDelete = nil
-                }
-                Button("Keep alarm", role: .cancel) { pendingDelete = nil }
-            } message: { Text("This can't be undone.") }
-            .onAppear { location.requestPermissions(); location.requestCurrentLocation() }
+            .onAppear { location.requestPermissions(); location.requestCurrentLocation(); refreshNotificationState() }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+                refreshNotificationState()
+            }
             .onChange(of: location.authStatus) { _, _ in location.requestCurrentLocation() }
         }
     }
@@ -94,16 +87,26 @@ struct ContentView: View {
     private var permissionSection: some View {
         Section {
             let denied = location.authStatus == .denied || location.authStatus == .restricted
-            Label(denied ? "Location is off, so alarms can't ring. Turn it on in Settings."
+            if notificationsOff {
+                Label("Notifications are off, so alarms can't ring when the app is closed. Turn them on in Settings.",
+                      systemImage: "bell.slash.fill").foregroundStyle(.orange)
+            }
+            if location.authStatus != .authorizedAlways { Label(denied ? "Location is off, so alarms can't ring. Turn it on in Settings."
                          : "Set location to “Always” so alarms ring when the app is closed.",
                   systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(.orange) }
             if location.authStatus == .notDetermined || location.authStatus == .authorizedWhenInUse {
                 Button("Allow location") { location.requestPermissions() }
             }
             Button("Open Settings") {
                 UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
             }
+        }
+    }
+
+    private func refreshNotificationState() {
+        UNUserNotificationCenter.current().getNotificationSettings { st in
+            DispatchQueue.main.async { notificationsOff = st.authorizationStatus == .denied }
         }
     }
 
