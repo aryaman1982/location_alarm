@@ -10,6 +10,7 @@ struct AddAlarmView: View {
     @State private var coordinate: CLLocationCoordinate2D?
     @State private var radius: Double = 300
     @State private var arrival = true
+    @State private var pasteMessage: String?
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
 
     var body: some View {
@@ -43,6 +44,11 @@ struct AddAlarmView: View {
                     Button {
                         openGoogleMaps()
                     } label: { Label("Open in Google Maps", systemImage: "map") }
+                    PasteButton(payloadType: String.self) { items in
+                        if let t = items.first { usePasted(t) }
+                    }
+                    Text(pasteMessage ?? "In Google Maps: pick a place, tap Share, Copy link, then come back and tap Paste.")
+                        .font(.footnote).foregroundStyle(.secondary)
                     Text(coordinate == nil ? "Tap the map to drop a pin." : "Pin set. Tap again to move it.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -86,6 +92,49 @@ struct AddAlarmView: View {
         UIApplication.shared.open(URL(string: "comgooglemaps://?q=\(q)")!) { ok in
             if !ok { UIApplication.shared.open(web) }
         }
+    }
+
+    // Reads a pin from a copied Google Maps link (short or long) or plain "lat,lng" text.
+    private func usePasted(_ raw: String) {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let c = Self.coordinate(in: text) { apply(c, from: text); return }
+        guard let url = URL(string: text), url.host?.contains("google") == true || url.host?.contains("goo.gl") == true else {
+            pasteMessage = "That doesn't look like a Google Maps link."; return
+        }
+        pasteMessage = "Reading link..."
+        Task { @MainActor in
+            // short links redirect to the long URL, which holds the coordinates
+            let final = (try? await URLSession.shared.data(from: url))?.1.url?.absoluteString ?? ""
+            if let c = Self.coordinate(in: final) { apply(c, from: final) }
+            else { pasteMessage = "Couldn't find a location in that link." }
+        }
+    }
+
+    private func apply(_ c: CLLocationCoordinate2D, from text: String) {
+        coordinate = c
+        pasteMessage = "Pin set from Google Maps."
+        if name.isEmpty, let m = Self.match(#"/place/([^/@?]+)"#, in: text).first {
+            name = m.replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? m
+        }
+        camera = .region(MKCoordinateRegion(center: c, latitudinalMeters: 2000, longitudinalMeters: 2000))
+    }
+
+    private static func match(_ pattern: String, in text: String) -> [String] {
+        guard let re = try? NSRegularExpression(pattern: pattern),
+              let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return [] }
+        return (1..<m.numberOfRanges).compactMap { Range(m.range(at: $0), in: text).map { String(text[$0]) } }
+    }
+
+    // Tries the place pin (!3d!4d) first, then viewport (@), then q/ll/query params, then bare "lat,lng".
+    private static func coordinate(in text: String) -> CLLocationCoordinate2D? {
+        let n = #"(-?\d+\.\d+)"#
+        for p in [#"!3d\#(n)!4d\#(n)"#, #"@\#(n),\#(n)"#, #"[?&](?:q|ll|query|destination)=\#(n)(?:,|%2C)\#(n)"#, #"^\s*\#(n)\s*,\s*\#(n)\s*$"#] {
+            let g = match(p, in: text)
+            if g.count == 2, let la = Double(g[0]), let lo = Double(g[1]), abs(la) <= 90, abs(lo) <= 180 {
+                return CLLocationCoordinate2D(latitude: la, longitude: lo)
+            }
+        }
+        return nil
     }
 
     private func search() {
