@@ -13,6 +13,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async
         -> UNNotificationPresentationOptions { [] }   // in-app ringing screen handles foreground
+    // Tapping the alarm notification stops the ringing (and the queued repeats).
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
+        await MainActor.run { LocationService.shared.stopRinging() }
+    }
 }
 
 @main

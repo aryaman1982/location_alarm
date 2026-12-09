@@ -75,7 +75,7 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         ringingAlarm = alarm
         AlarmRinger.shared.start()
         scheduleRepeatingNotifications(for: alarm)
-        AlarmStore.shared.disable(id: alarm.id)   // one-shot; switch back on to reuse
+        if !alarm.repeatsEveryTime { AlarmStore.shared.disable(id: alarm.id) }   // one-shot unless set to repeat
     }
 
     /// Notification sounds are short, so queue a burst of them to feel like an alarm

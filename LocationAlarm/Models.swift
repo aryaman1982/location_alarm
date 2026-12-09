@@ -9,6 +9,8 @@ struct LocationAlarm: Identifiable, Codable, Equatable {
     var radius: Double            // metres
     var triggerOnArrival: Bool    // true = ring on arrival, false = ring on leaving
     var isEnabled: Bool = true
+    var repeats: Bool?            // optional so alarms saved by older versions still load
+    var repeatsEveryTime: Bool { repeats ?? false }
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -41,4 +43,8 @@ final class AlarmStore: ObservableObject {
     func disable(id: UUID) {
         if let i = alarms.firstIndex(where: { $0.id == id }) { alarms[i].isEnabled = false }
     }
+}
+
+func formatDistance(_ metres: Double) -> String {
+    metres >= 1000 ? String(format: "%.1f km", metres / 1000) : "\(Int(metres)) m"
 }
